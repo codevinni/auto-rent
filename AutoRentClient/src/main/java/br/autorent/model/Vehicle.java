@@ -66,6 +66,7 @@ public class Vehicle implements java.io.Serializable {
 		this.brand = brand;
 		this.model = model;
 		this.year = year;
+		this.category = category;
 		this.dailyPrice = dailyPrice;
 		this.status = status;
 		this.agency = agency;

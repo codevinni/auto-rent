@@ -14,7 +14,7 @@ public interface ICrudService<T> {
 	 *
 	 * @param t entidade a ser criada
 	 */
-	public void create(T t);
+	public T create(T t);
 
 	/**
 	 * Remove uma entidade do banco de dados.
