@@ -1,0 +1,84 @@
+type Query {
+	vehicleByLicensePlate(licensePlate: String!): Vehicle
+	availableVehicles(filter: VehicleFilter): [Vehicle]
+	activeRentalsByCustomer(customerId: ID!): [Rental]
+	fleetDashboard: Dashboard
+}
+
+type Mutation {
+	registerVehicle(vehicle: VehicleInput!): Vehicle
+	updateVehicleStatus(vehicleId: ID!, status: String!): Vehicle
+}
+
+input VehicleFilter {
+	agencyId: ID
+	category: String
+}
+
+input VehicleInput {
+	licensePlate: String!
+	brand: String!
+	model: String!
+	year: Int!
+	category: String!
+	dailyPrice: Float!
+	agencyId: ID!
+}
+
+type Vehicle {
+	id: ID
+	licensePlate: String
+	brand: String
+	model: String
+	year: Int
+	category: String
+	dailyPrice: Float
+	status: String
+	agency: Agency
+}
+
+type Agency {
+	id: ID
+	name: String
+	phoneNumber: String
+	address: Address
+}
+
+type Address {
+	country: String
+	state: String
+	city: String
+	neighborhood: String
+	street: String
+	number: String
+	complement: String
+	code: String
+}
+
+type User {
+	id: ID
+	name: String
+	cpf: String
+	email: String
+}
+
+type Rental {
+	id: ID
+	user: User
+	vehicle: Vehicle
+	pickupAgency: Agency
+	returnAgency: Agency
+	pickupDate: String
+	expectedReturnDate: String
+	returnDate: String
+	status: String
+	totalPrice: Float
+}
+
+type Dashboard {
+	totalVehicles: Int
+	totalAvailable: Int
+	totalRented: Int
+	totalReserved: Int
+	totalInMaintenance: Int
+}
