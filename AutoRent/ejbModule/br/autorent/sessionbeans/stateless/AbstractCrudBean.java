@@ -42,8 +42,9 @@ public abstract class AbstractCrudBean<T> implements ICrudService<T> {
 	
 	/** {@inheritDoc} */
 	@Override
-	public void create(T t) {
+	public T create(T t) {
 		entityManager.persist(t);
+		return t;
 	}
 
 	/**

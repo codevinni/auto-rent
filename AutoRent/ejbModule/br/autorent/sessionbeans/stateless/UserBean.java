@@ -24,7 +24,7 @@ public class UserBean extends AbstractCrudBean<User> implements IUser {
 	 * @throws IllegalArgumentException se a senha estiver vazia ou nula
 	 */
 	@Override
-	public void create(User user) {
+	public User create(User user) {
 		
 		String plainPassword = user.getPlainPassword();
 		
@@ -35,10 +35,10 @@ public class UserBean extends AbstractCrudBean<User> implements IUser {
 	        user.setPlainPassword(null);
 	        
 	    } else {
-	        throw new IllegalArgumentException("Senha obrigatória.");
+	    	throw new IllegalArgumentException("Senha obrigatória.");
 	    }
 		
-	    super.create(user);
+	    return super.create(user);
 	}
 	
 }
