@@ -1,9 +1,7 @@
 # Eclipse
 .metadata/
 .plugins/
-.settings/
-.classpath
-.project
+/.project
 RemoteSystemsTempFiles/
 
 # Compiled class file
