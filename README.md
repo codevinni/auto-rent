@@ -1,33 +1,82 @@
 # AutoRent 🚘
 
-AutoRent é um sistema distribuído para gerenciamento e locação de veículos, composto por uma aplicação web voltada aos clientes e uma aplicação desktop voltada ao atendimento de balcão por funcionários. O sistema foi desenvolvido sobre a plataforma Jakarta EE utilizando Enterprise JavaBeans (EJB), persistência com JPA/Hibernate, Jakarta Faces (JSF) e Java Swing, operando sobre o servidor de aplicação WildFly integrado ao PostgreSQL.
+AutoRent é um sistema distribuído para gerenciamento e locação de veículos com uma arquitetura de serviços integrados composta por um núcleo de negócio EJB/JPA, aplicação web para clientes, aplicação desktop para atendimento de balcão, API REST com importação XML/JSON, API GraphQL para consultas agregadas e mensageria assíncrona via JMS.
 
 ## Sobre
 
-O projeto foi desenvolvido para demonstrar a aplicação prática de sistemas corporativos distribuídos em ambiente Java EE, organizando a solução em módulos especializados: lógica de negócio remota desacoplada, interface web dinâmica e cliente desktop para operações administrativas.
+O projeto demonstra a aplicação prática de sistemas corporativos distribuídos em ambiente Jakarta EE e Spring Boot, mantendo toda a regra de negócio e persistência centralizada nos EJBs (`AutoRent`) enquanto múltiplos clientes e serviços de integração consomem essas funcionalidades sem duplicar lógica ou acessar o banco diretamente.
 
-A arquitetura utiliza Session Beans (Stateless, Stateful e Singleton) para isolar responsabilidades de negócio, controle conversacional de locações, autenticação de sessão e cache de métricas em memória.
+A arquitetura utiliza Session Beans (`Stateless`, `Stateful` e `Singleton`), Message-Driven Beans (`MDB`) com fila JMS no WildFly (`ActiveMQ Artemis`), API REST em `JAX-RS / Jersey` e API GraphQL em `Spring Boot`.
+
+## Arquitetura e Fluxo de Comunicação
+
+```mermaid
+flowchart LR
+    subgraph Interfaces["Interfaces e APIs"]
+        Web["AutoRentWeb (JSF e CDI)"]
+        Desktop["AutoRentDesktop (Java Swing)"]
+        REST["AutoRentREST (JAX-RS - Porta 8888)"]
+        GraphQL["AutoRentGraphQL (Spring Boot - Porta 8989)"]
+    end
+
+    subgraph Core["WildFly - AutoRentEAR"]
+        EJB["AutoRent (EJBs Stateless, Stateful e Singleton)"]
+        Client["AutoRentClient (Entidades JPA e Interfaces)"]
+    end
+
+    subgraph JMS["Mensageria Assincrona (JMS)"]
+        Prod["NotificationProducerBean"]
+        Queue["Fila AutoRentNotifications"]
+        MDB["NotificationConsumerMDB"]
+    end
+
+    DB["PostgreSQL (autorent)"]
+
+    Web -->|"EJB Local"| EJB
+    Desktop -->|"EJB Remoto JNDI"| EJB
+    REST -->|"EJB Remoto JNDI"| EJB
+    GraphQL -->|"EJB Remoto JNDI"| EJB
+
+    EJB -.->|"Contrato compartilhado"| Client
+
+    EJB -->|"Publica eventos"| Prod
+    Prod -->|"Envia mensagem"| Queue
+    Queue -->|"Consome assincrono"| MDB
+    MDB -->|"Grava historico"| DB
+
+    EJB -->|"JPA e Hibernate"| DB
+```
+
+### Papel de Cada Serviço e Fluxo
+
+- **Núcleo EJB (`AutoRent` + `AutoRentClient`)**: centraliza as regras de negócio, transações JTA e persistência JPA no PostgreSQL.
+- **Clientes Diretos (`AutoRentWeb` e `AutoRentDesktop`)**: `AutoRentWeb` consome os EJBs localmente no mesmo EAR; `AutoRentDesktop` conecta-se remotamente via JNDI (`http-remoting://localhost:8080`).
+- **Camada de Integração (`AutoRentREST` e `AutoRentGraphQL`)**: executam de forma independente e consomem os mesmos EJBs remotos via JNDI, atuando apenas como camadas de exposição, adaptação e orquestração.
+- **Mensageria Assíncrona (`JMS`)**: quando um veículo retorna para `AVAILABLE` (havendo interesse cadastrado e nenhum outro disponível da mesma categoria na agência) ou quando uma locação em atraso é detectada, o produtor (`NotificationProducerBean`) publica a mensagem na fila `AutoRentNotifications` sem bloquear a operação principal, e o consumidor (`NotificationConsumerMDB`) processa e grava o histórico no banco.
 
 ## Módulos do Sistema
 
-O projeto é dividido em cinco módulos:
+O projeto é dividido em sete módulos:
 
-- **AutoRent**: Módulo EJB responsável pela regra de negócio e persistência. Contém os Session Beans Stateless (operações CRUD e consultas especializadas), Stateful (processo de locação e autenticação) e Singleton (cache de estatísticas da frota).
+- **AutoRent**: Módulo EJB responsável pela regra de negócio, persistência e mensageria. Contém os Session Beans (`Stateless`, `Stateful` e `Singleton`), o produtor JMS (`NotificationProducerBean`) e o consumidor MDB (`NotificationConsumerMDB`).
 - **AutoRentClient**: Biblioteca compartilhada que define o modelo de domínio (entidades JPA), interfaces remotas dos EJBs, enumerações e utilitários. É utilizada por todos os outros módulos.
-- **AutoRentEAR**: Módulo corporativo (Enterprise Archive) responsável por empacotar o componente EJB (`AutoRent.jar`), a biblioteca de cliente (`AutoRentClient.jar`) e a aplicação web (`AutoRentWeb`) para implantação unificada no WildFly.
-- **AutoRentWeb**: Aplicação web desenvolvida com Jakarta Faces (JSF) e CDI. Disponibiliza aos clientes o catálogo de veículos com filtros, fluxo de reserva/locação com seleção de acessórios e painel de histórico de locações.
-- **AutoRentDesktop**: Aplicação desktop desenvolvida em Java Swing para funcionários no atendimento presencial de balcão. Conecta-se diretamente aos EJBs remotos via JNDI para gerenciar retiradas, devoluções, frota e clientes.
+- **AutoRentEAR**: Módulo corporativo (Enterprise Archive) responsável por empacotar o componente EJB (`AutoRent.jar`), a biblioteca de cliente (`AutoRentClient.jar`) e a aplicação web (`AutoRentWeb.war`) para implantação unificada no WildFly.
+- **AutoRentWeb**: Aplicação web desenvolvida com Jakarta Faces (JSF) e CDI. Disponibiliza aos clientes o catálogo de veículos com filtros, cadastro de interesse por disponibilidade, fluxo de reserva/locação, painel de histórico e página de notificações.
+- **AutoRentDesktop**: Aplicação desktop desenvolvida em Java Swing (Java SE) para funcionários no atendimento presencial de balcão. Conecta-se aos EJBs remotos via JNDI para gerenciar retiradas, devoluções, frota e clientes.
+- **AutoRentREST**: Aplicação Java SE com `JAX-RS / Jersey` (porta `8888`) que expõe a API REST para gerenciamento de veículos, agências e locações, além do endpoint de integração e conversão de dados em lotes (`XML` e `JSON`).
+- **AutoRentGraphQL**: Aplicação `Spring Boot` + `Spring for GraphQL` (porta `8989`) voltada a consultas flexíveis e agregadas da frota (incluindo dashboard em cache) e mutações pontuais de veículos.
 
 ## Funcionalidades
 
 ### Aplicação Web (Clientes)
 
 - Consulta ao catálogo de veículos com filtros por categoria, status e agência.
+- Cadastro de interesse por disponibilidade em veículos indisponíveis (*Avise-me quando disponível*), por agência e categoria.
 - Cadastro dos clientes com validação de dados e criptografia.
 - Autenticação e controle de sessão.
 - Fluxo de reserva e locação de veículos com cálculo de diárias e inclusão de acessórios.
 - Dashboard do cliente com resumo da frota, locação em andamento e reservas ativas.
-- Consulta ao histórico de locações realizadas.
+- Consulta ao histórico de locações realizadas e página de **Notificações** exibindo avisos de disponibilidade e atraso.
 
 ### Aplicação Desktop (Funcionários)
 
@@ -40,47 +89,57 @@ O projeto é dividido em cinco módulos:
 - Registro de devolução com atualização de agência e liberação do veículo para a frota.
 - Listagem de locações em andamento.
 
+### API REST (`AutoRentREST` — Porta `8888`)
+
+- **Veículos**: `POST /veiculos` (formulário HTML `x-www-form-urlencoded`), `GET /veiculos/{id}`, `PUT /veiculos/{id}`, `GET /veiculos` (filtros opcionais por `agencyId`, `category`, `status`).
+- **Agências**: `GET /agencias`, `GET /agencias/{id}`, `GET /agencias/{id}/veiculos` (filtros opcionais por `status`, `category`).
+- **Locações**: `POST /locacoes`, `GET /locacoes/{id}`, `GET /clientes/{id}/locacoes`, `PATCH /locacoes/{id}/retirada`, `PATCH /locacoes/{id}/devolucao`.
+- **Importação XML/JSON (Parte 3)**: `POST /veiculos/importar` aceitando `application/json` e `application/xml`, cadastrando novos veículos como `AVAILABLE` e atualizando a agência de placas já existentes sem duplicação.
+
+### API GraphQL (`AutoRentGraphQL` — Porta `8989`)
+
+- **Queries**: `vehicleByLicensePlate`, `availableVehicles` (com filtro combinável `VehicleFilter`), `activeRentalsByCustomer` e `fleetDashboard` (resolvida pelo cache `IFleetStatus`).
+- **Mutations**: `registerVehicle` (validando unicidade de placa e agência) e `updateVehicleStatus` (respeitando regras de transição de status).
+- Interface interativa **GraphiQL** habilitada em `http://localhost:8989/graphiql`.
+
+### Mensageria Assíncrona (`JMS`)
+
+- **Disponibilidade (`VEICULO_DISPONIVEL`)**: publicada quando um veículo passa para `AVAILABLE`, caso não existisse outro disponível da mesma categoria na agência e haja interesse registrado.
+- **Atraso na devolução (`LOCACAO_EM_ATRASO`)**: publicada ao detectar locações com `expectedReturnDate < hoje` e `returnDate IS NULL`, evitando envios repetidos.
+- **Consumidor (`NotificationConsumerMDB`)**: registra as notificações na tabela `notification_history_table` e registra log no console sem alterar `Vehicle` ou `Rental`.
+
 ## Tecnologias Utilizadas
 
-- **Java 17+**
-- **Jakarta EE 10**
-- **Enterprise JavaBeans (EJB)**: Stateless, Stateful e Singleton
-- **JPA 3.2 / Hibernate 7**: Mapeamento objeto-relacional
-- **Jakarta Faces 4 (JSF) e CDI**: Interface web
+- **Java 17+** (núcleo EJB/Web/Desktop) e **Java 25/26** (`AutoRentGraphQL` / `AutoRentREST`)
+- **Jakarta EE 10**: EJB (`Stateless`, `Stateful`, `Singleton`, `MDB`), JPA 3.2 / Hibernate 7, Jakarta Faces 4 (JSF), CDI e Jakarta Messaging (JMS)
+- **JAX-RS / Jersey 4.0** (com Jackson e JAXB)
+- **Spring Boot 4.2** + **Spring for GraphQL**
 - **Java Swing**: Interface desktop
-- **WildFly 27+**: Servidor de aplicação corporativo
-- **PostgreSQL**: Sistema gerenciador de banco de dados
-- **Eclipse IDE for Enterprise Java and Web Developers (2026-09)**: Ambiente de desenvolvimento
+- **WildFly 27+** (perfil `standalone-full.xml` com ActiveMQ Artemis): Servidor de aplicação corporativo
+- **PostgreSQL 14+**: Sistema gerenciador de banco de dados
+- **Eclipse IDE for Enterprise Java and Web Developers**: Ambiente de desenvolvimento
 
 ## Estrutura do Projeto
 
 ```
 auto-rent/
-├── AutoRent/                    # Módulo EJB (regras de negócio)
+├── AutoRent/                    # Módulo EJB (regras de negócio e mensageria JMS)
 │   └── ejbModule/
-│       ├── br/autorent/sessionbeans/
-│       │   ├── singletons/     
-│       │   ├── stateful/        
-│       │   └── stateless/       
+│       ├── br/autorent/
+│       │   ├── messaging/       # Produtor JMS e Consumidor MDB
+│       │   └── sessionbeans/    # Singletons, Stateful e Stateless
 │       └── META-INF/            # persistence.xml
 ├── AutoRentClient/              # Interfaces remotas, entidades JPA e utilitários
 │   └── src/main/java/br/autorent/
-│       ├── enums/               
-│       ├── model/              
-│       ├── sessionbeans/       
-│       └── utils/              
+│       ├── enums/
+│       ├── model/
+│       ├── sessionbeans/
+│       └── utils/
 ├── AutoRentDesktop/             # Aplicação desktop Swing (balcão)
-│   ├── jar/                     # Dependências locais
-│   └── src/br/autorent/
-│       ├── gui/                 # Telas
-│       └── services/            # Lookup JNDI dos EJBs remotos
-├── AutoRentEAR/                 # Empacotador EAR
-│   └── EarContent/              
+├── AutoRentEAR/                 # Empacotador EAR (AutoRent + AutoRentClient + AutoRentWeb)
 ├── AutoRentWeb/                 # Aplicação web Jakarta Faces (JSF)
-│   ├── jar/                     # Dependências locais
-│   └── src/main/
-│       ├── java/br/autorent/managedbeans/
-│       └── webapp/              # Páginas XHTML, CSS e assets
+├── AutoRentREST/                # API REST JAX-RS + Importação XML/JSON (:8888)
+├── AutoRentGraphQL/             # API GraphQL Spring Boot (:8989)
 ├── docs/                        # Documentação e relatórios
 └── seed.sql                     # Script de população inicial do banco
 ```
@@ -89,12 +148,12 @@ auto-rent/
 
 ### Requisitos
 
-- Eclipse IDE for Enterprise Java and Web Developers (2026-09)
-- WildFly 27 ou superior instalado
+- Eclipse IDE for Enterprise Java and Web Developers
+- WildFly 27 ou superior instalado (utilizando o arquivo de configuração **`standalone-full.xml`** para suporte ao JMS)
 - PostgreSQL 14 ou superior em execução
 - Plugin JBoss Tools / WildFly Server Adapter instalado no Eclipse
 
-Todas as dependências `.jar` necessárias já estão inclusas nos respectivos diretórios `jar/` dos projetos, não sendo necessário gerenciador de dependências externo.
+Todas as dependências `.jar` locais necessárias (`AutoRentClient.jar`, `jboss-client.jar`, `hibernate-core`) já estão inclusas nos diretórios `jar/` dos projetos clientes, e as dependências das APIs REST e GraphQL estão declaradas nos respectivos `pom.xml`.
 
 ---
 
@@ -105,9 +164,7 @@ Todas as dependências `.jar` necessárias já estão inclusas nos respectivos d
    CREATE DATABASE autorent;
    ```
 
-2. No WildFly, configure o driver JDBC do PostgreSQL e crie um DataSource com o nome JNDI `PostgresDS` (ou `java:/PostgresDS`) apontando para o banco `autorent`.
-
-   Exemplo de configuração no arquivo `standalone/configuration/standalone.xml` do WildFly (dentro do subsistema `datasources`):
+2. No WildFly (usando **`standalone/configuration/standalone-full.xml`**), configure o driver JDBC do PostgreSQL e crie um DataSource com o nome JNDI `java:/PostgresDS` apontando para o banco `autorent`:
    ```xml
    <datasource jndi-name="java:/PostgresDS" pool-name="PostgresDS" enabled="true" use-java-context="true">
        <connection-url>jdbc:postgresql://localhost:5432/autorent</connection-url>
@@ -123,29 +180,19 @@ Todas as dependências `.jar` necessárias já estão inclusas nos respectivos d
 
 ### 2. Importação dos Projetos no Eclipse
 
-1. Abra o Eclipse IDE for Enterprise Java and Web Developers (2026-09).
+1. Abra o Eclipse IDE for Enterprise Java and Web Developers.
 2. Vá em **File → Import → General → Existing Projects into Workspace**.
 3. No campo **Select root directory**, selecione a pasta raiz `auto-rent`.
-4. Certifique-se de marcar todos os 5 projetos listados:
-   - `AutoRent`
-   - `AutoRentClient`
-   - `AutoRentDesktop`
-   - `AutoRentEAR`
-   - `AutoRentWeb`
-5. Clique em **Finish**.
+4. Selecione os projetos (`AutoRent`, `AutoRentClient`, `AutoRentDesktop`, `AutoRentEAR`, `AutoRentWeb`, `AutoRentREST` e `AutoRentGraphQL`) e clique em **Finish**.
 
 ---
 
-### 3. Execução da Aplicação Web (Deploy do EAR no WildFly)
+### 3. Deploy do Núcleo EJB e Aplicação Web (WildFly `standalone-full.xml`)
 
-1. Na aba **Servers** do Eclipse (caso não esteja visível, abra em **Window → Show View → Other... → Server → Servers**):
-   - Se ainda não tiver o WildFly configurado, clique com o botão direito na área em branco da aba → **New → Server** → selecione **WildFly 27+**, aponte o diretório de instalação do servidor e conclua.
-2. Clique com o botão direito no servidor WildFly configurado → **Add and Remove...**.
-3. Selecione o projeto **AutoRentEAR** na coluna da esquerda e clique em **Add** para movê-lo para a coluna da direita.
-4. Clique em **Finish**.
-5. Inicie o servidor clicando no ícone verde de **Start** ou com o botão direito → **Start**.
-6. Durante a inicialização, o Hibernate criará ou atualizará as tabelas e sequences automaticamente com base no `persistence.xml`.
-7. Acesse a aplicação web pelo navegador:
+1. Na aba **Servers** do Eclipse, dê dois cliques no servidor WildFly, clique em **Runtime Environment** e selecione o arquivo de configuração **`standalone-full.xml`**.
+2. Clique com o botão direito no servidor WildFly → **Add and Remove...**, adicione **AutoRentEAR** e conclua.
+3. Inicie o servidor (**Start**). O Hibernate criará ou atualizará as tabelas e sequences automaticamente.
+4. Acesse a aplicação web pelo navegador:
    ```
    http://localhost:8080/AutoRentWeb
    ```
@@ -154,24 +201,26 @@ Todas as dependências `.jar` necessárias já estão inclusas nos respectivos d
 
 ### 4. População Inicial dos Dados
 
-Após a inicialização do WildFly (momento em que as tabelas e sequences já foram geradas no banco pelo Hibernate), execute o script de população `seed.sql` para cadastrar as agências, veículos, acessórios e usuários de teste:
+Após a primeira inicialização do WildFly (com as tabelas já criadas pelo Hibernate), execute o script `seed.sql` para cadastrar agências, veículos, acessórios, usuários e locações de teste:
 
 ```bash
 psql -U postgres -d autorent -f seed.sql
 ```
 
-Alternativamente, o conteúdo do arquivo `seed.sql` pode ser executado diretamente em qualquer cliente gráfico como pgAdmin ou DBeaver.
+Alternativamente, execute o conteúdo de `seed.sql` diretamente pelo pgAdmin ou DBeaver.
 
 ---
 
-### 5. Execução da Aplicação Desktop (Balcão)
+### 5. Execução dos Clientes e APIs (com o WildFly em execução)
 
-Com o servidor WildFly em execução:
-
-1. No Eclipse, expanda o projeto **AutoRentDesktop**.
-2. Navegue até o pacote `br.autorent.gui` dentro da pasta `src`.
-3. Clique com o botão direito na classe **Main.java** → **Run As → Java Application**.
-4. A janela de atendimento do balcão será exibida solicitando CPF e senha do funcionário.
+- **Aplicação Desktop (Java SE / Swing)**:
+  - No Eclipse, expanda `AutoRentDesktop` → `src/br/autorent/gui/Main.java` → **Run As → Java Application**.
+- **API REST (`AutoRentREST`)**:
+  - No Eclipse, expanda `AutoRentREST` → `src/br/autorent/publisher/Publisher.java` → **Run As → Java Application**.
+  - Disponível em `http://localhost:8888/` (veja exemplos de requisições em `AutoRentREST/postman-prompt.md` e `AutoRentREST/samples/`).
+- **API GraphQL (`AutoRentGraphQL`)**:
+  - No Eclipse, expanda `AutoRentGraphQL` → `src/main/java/autorent/AutoRentGraphQL/AutoRentGraphQlApplication.java` → **Run As → Java Application** (ou Spring Boot App).
+  - Endpoint em `http://localhost:8989/graphql` e interface **GraphiQL** em `http://localhost:8989/graphiql`.
 
 ---
 
