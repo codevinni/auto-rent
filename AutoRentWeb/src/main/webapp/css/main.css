@@ -1347,3 +1347,53 @@ a:hover {
         flex-direction: column;
     }
 }
+
+
+/* ==========================================================================
+   Card de Aviso de Interesse e Notificações
+   ========================================================================== */
+.messages-box .alert-interest {
+    width: 100%;
+    background-color: rgba(229, 9, 20, 0.16);
+    border: 1px solid var(--red-primary);
+    border-radius: var(--radius-card);
+    color: var(--text-primary);
+    padding: 1rem 1.25rem;
+}
+
+.notification-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.notification-card {
+    width: 100%;
+    background-color: rgba(229, 9, 20, 0.16);
+    border: 1px solid var(--red-primary);
+    border-radius: var(--radius-card);
+    padding: 1.15rem 1.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.notification-card:hover {
+    background-color: rgba(229, 9, 20, 0.22);
+    border-color: var(--red-hover);
+}
+
+.notification-type {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-secondary);
+}
+
+.notification-message {
+    font-size: 0.98rem;
+    font-weight: 500;
+    color: var(--text-primary);
+}

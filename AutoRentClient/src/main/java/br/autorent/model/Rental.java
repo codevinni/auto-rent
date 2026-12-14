@@ -41,6 +41,7 @@ public class Rental implements java.io.Serializable {
 	@Enumerated(EnumType.STRING)
 	private RentalStatus status;
 	private Double totalPrice;
+	private Boolean overdueNotified = false;
 	
 	/** Construtor padrão exigido pelo JPA. */
 	public Rental() {}
@@ -170,6 +171,16 @@ public class Rental implements java.io.Serializable {
 	/** @param totalPrice valor total da locação */
 	public void setTotalPrice(Double totalPrice) {
 		this.totalPrice = totalPrice;
+	}
+
+	/** @return {@code true} se o atraso desta locação já foi notificado */
+	public Boolean getOverdueNotified() {
+		return overdueNotified;
+	}
+
+	/** @param overdueNotified indica se o atraso já foi notificado */
+	public void setOverdueNotified(Boolean overdueNotified) {
+		this.overdueNotified = overdueNotified;
 	}
 	
 }

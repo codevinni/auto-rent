@@ -10,6 +10,8 @@
 		<class>br.autorent.model.Rental</class>
 		<class>br.autorent.model.Accessory</class>
 		<class>br.autorent.model.Agency</class>
+		<class>br.autorent.model.AvailabilityInterest</class>
+		<class>br.autorent.model.NotificationHistory</class>
 		
 		<properties>
 			<property name="hibernate.hbm2ddl.auto" value="update"/>

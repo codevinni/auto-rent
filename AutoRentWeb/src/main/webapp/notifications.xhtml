@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:h="http://java.sun.com/jsf/html"
+      xmlns:ui="http://xmlns.jcp.org/jsf/facelets">
+<h:head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AutoRent - Minhas Notificações</title>
+    <link rel="stylesheet" href="#{request.contextPath}/css/main.css" />
+</h:head>
+<h:body>
+
+    <!-- Header & Navegação -->
+    <header class="site-header">
+        <div class="nav-container">
+            <h:link outcome="index.xhtml" styleClass="nav-brand">
+                <img src="#{request.contextPath}/assets/autorent_logo.png" alt="AutoRent Logo" class="nav-logo-img" />
+            </h:link>
+
+            <nav class="nav-menu">
+                <h:link outcome="index.xhtml" value="Início" styleClass="nav-link" />
+                <h:link outcome="vehicles.xhtml" value="Catálogo" styleClass="nav-link" />
+
+                <h:panelGroup rendered="#{authMB.authenticated}">
+                    <h:link outcome="dashboard.xhtml" value="Dashboard" styleClass="nav-link" />
+                    <h:link outcome="my-rentals.xhtml" value="Minhas Locações" styleClass="nav-link" />
+                    <h:link outcome="notifications.xhtml" value="Notificações (#{notificationMB.notificationCount})" styleClass="nav-link active" />
+                </h:panelGroup>
+            </nav>
+
+            <div class="nav-user-meta">
+                <h:panelGroup rendered="#{authMB.authenticated}">
+                    <span class="user-badge">
+                        <span>Olá,</span>
+                        <strong>#{authMB.loggedUser.name}</strong>
+                    </span>
+                    <h:form style="display:inline;">
+                        <h:commandButton value="Sair" action="#{authMB.logout}" styleClass="btn btn-outline btn-sm" />
+                    </h:form>
+                </h:panelGroup>
+
+                <h:panelGroup rendered="#{!authMB.authenticated}" styleClass="nav-auth-buttons">
+                    <h:link outcome="login.xhtml" value="Entrar" styleClass="btn btn-outline btn-sm" />
+                    <h:link outcome="register.xhtml" value="Cadastre-se" styleClass="btn btn-primary btn-sm" />
+                </h:panelGroup>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="main-wrapper">
+
+        <h:panelGroup rendered="#{authMB.authenticated}">
+            <div class="page-header">
+                <div class="page-title-group">
+                    <span class="page-overline">Avisos Assíncronos</span>
+                    <h1 class="page-title">Notificações</h1>
+                    <p class="page-subtitle">Acompanhe os avisos de disponibilidade de veículos e alertas de devolução.</p>
+                </div>
+            </div>
+
+            <h:panelGroup rendered="#{not empty notificationMB.notifications}">
+                <div class="notification-list">
+                    <ui:repeat value="#{notificationMB.notifications}" var="n">
+                        <div class="notification-card">
+                            <span class="notification-type">
+                                #{n.eventType eq 'VEICULO_DISPONIVEL' ? 'Veículo Disponível' : 'Atraso na Devolução'}
+                            </span>
+                            <p class="notification-message">#{n.message}</p>
+                        </div>
+                    </ui:repeat>
+                </div>
+            </h:panelGroup>
+
+            <h:panelGroup layout="block" styleClass="empty-state" rendered="#{empty notificationMB.notifications}">
+                <div class="empty-state-icon">🔔</div>
+                <h3 class="empty-state-title">Nenhuma notificação por enquanto</h3>
+                <p class="empty-state-text">Quando um veículo da categoria que você demonstrou interesse ficar disponível, o aviso aparecerá aqui.</p>
+                <h:link outcome="vehicles.xhtml" value="Explorar Catálogo" styleClass="btn btn-primary" />
+            </h:panelGroup>
+        </h:panelGroup>
+
+        <h:panelGroup layout="block" styleClass="empty-state" rendered="#{!authMB.authenticated}">
+            <div class="empty-state-icon">🔒</div>
+            <h3 class="empty-state-title">Acesso Restrito</h3>
+            <p class="empty-state-text">Faça login para visualizar suas notificações.</p>
+            <h:link outcome="login.xhtml" value="Fazer Login" styleClass="btn btn-primary" />
+        </h:panelGroup>
+
+    </main>
+
+    <!-- Rodapé -->
+    <footer class="site-footer">
+        <div class="footer-container">
+            <div class="footer-brand">
+                <img src="#{request.contextPath}/assets/autorent_logo.png" alt="AutoRent" style="height: 28px; width: auto;" />
+            </div>
+            <p class="footer-copy">© 2026 AutoRent Sistema de Locação. Todos os direitos reservados.</p>
+        </div>
+    </footer>
+
+</h:body>
+</html>

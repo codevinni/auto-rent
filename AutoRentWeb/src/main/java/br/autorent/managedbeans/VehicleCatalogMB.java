@@ -11,7 +11,7 @@ import br.autorent.sessionbeans.interfaces.IAgency;
 import br.autorent.sessionbeans.interfaces.IVehicle;
 import jakarta.annotation.PostConstruct;
 import jakarta.ejb.EJB;
-import jakarta.enterprise.context.RequestScoped;
+import jakarta.faces.view.ViewScoped;
 import jakarta.inject.Named;
 
 /**
@@ -19,7 +19,7 @@ import jakarta.inject.Named;
  * Permite listar, filtrar e visualizar detalhes dos veículos disponíveis.
  */
 @Named("vehicleCatalogMB")
-@RequestScoped
+@ViewScoped
 public class VehicleCatalogMB implements Serializable {
 
 	private static final long serialVersionUID = 1L;
@@ -48,6 +48,7 @@ public class VehicleCatalogMB implements Serializable {
 	public void init() {
 		agencies = agencyBean.listAll();
 		vehicles = vehicleBean.listAll();
+		vehicles.sort((a, b) -> a.getId().compareTo(b.getId()));
 	}
 
 	/**
@@ -55,6 +56,7 @@ public class VehicleCatalogMB implements Serializable {
 	 */
 	public void search() {
 		vehicles = vehicleBean.findByFilter(selectedCategory, selectedAgencyId, selectedStatus);
+		vehicles.sort((a, b) -> a.getId().compareTo(b.getId()));
 	}
 
 	/**
@@ -65,6 +67,7 @@ public class VehicleCatalogMB implements Serializable {
 		selectedAgencyId = null;
 		selectedStatus = null;
 		vehicles = vehicleBean.listAll();
+		vehicles.sort((a, b) -> a.getId().compareTo(b.getId()));
 	}
 
 	/**
