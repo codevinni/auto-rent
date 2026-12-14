@@ -1,8 +1,6 @@
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml"
-      xmlns:h="http://java.sun.com/jsf/html"
-      xmlns:f="http://java.sun.com/jsf/core"
-      xmlns:ui="http://xmlns.jcp.org/jsf/facelets">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:h="http://java.sun.com/jsf/html" xmlns:f="http://java.sun.com/jsf/core"
+    xmlns:ui="http://xmlns.jcp.org/jsf/facelets">
 <h:head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -21,10 +19,12 @@
             <nav class="nav-menu">
                 <h:link outcome="index.xhtml" value="Início" styleClass="nav-link" />
                 <h:link outcome="vehicles.xhtml" value="Catálogo" styleClass="nav-link active" />
-                
+
                 <h:panelGroup rendered="#{authMB.authenticated}">
                     <h:link outcome="dashboard.xhtml" value="Dashboard" styleClass="nav-link" />
                     <h:link outcome="my-rentals.xhtml" value="Minhas Locações" styleClass="nav-link" />
+                    <h:link outcome="notifications.xhtml" value="Notificações (#{notificationMB.notificationCount})"
+                        styleClass="nav-link" />
                 </h:panelGroup>
             </nav>
 
@@ -55,13 +55,15 @@
             <div class="page-title-group">
                 <span class="page-overline">Frota Exclusiva</span>
                 <h1 class="page-title">Catálogo de Veículos</h1>
-                <p class="page-subtitle">Encontre o modelo ideal para a sua necessidade com as melhores condições de locação.</p>
+                <p class="page-subtitle">Encontre o modelo ideal para a sua necessidade com as melhores condições de
+                    locação.</p>
             </div>
         </div>
 
         <!-- Mensagens JSF -->
         <h:panelGroup layout="block" styleClass="messages-box" rendered="#{facesContext.maximumSeverity != null}">
-            <h:messages globalOnly="false" styleClass="faces-messages" />
+            <h:messages globalOnly="false" styleClass="faces-messages" infoClass="alert-interest"
+                warnClass="alert-interest" errorClass="alert-interest" />
         </h:panelGroup>
 
         <!-- Vitrine de Carrocerias / Kit de Categorias (Inspirado no Webmotors) -->
@@ -102,31 +104,39 @@
                 <div class="filter-grid">
                     <div class="filter-item">
                         <h:outputLabel for="categoria" value="Categoria" styleClass="filter-label" />
-                        <h:selectOneMenu id="categoria" value="#{vehicleCatalogMB.selectedCategory}" styleClass="filter-select">
+                        <h:selectOneMenu id="categoria" value="#{vehicleCatalogMB.selectedCategory}"
+                            styleClass="filter-select">
                             <f:selectItem itemLabel="Todas as Categorias" itemValue="" />
-                            <f:selectItems value="#{vehicleCatalogMB.categories}" var="c" itemLabel="#{c.description}" itemValue="#{c}" />
+                            <f:selectItems value="#{vehicleCatalogMB.categories}" var="c" itemLabel="#{c.description}"
+                                itemValue="#{c}" />
                         </h:selectOneMenu>
                     </div>
 
                     <div class="filter-item">
                         <h:outputLabel for="agencia" value="Agência de Retirada" styleClass="filter-label" />
-                        <h:selectOneMenu id="agencia" value="#{vehicleCatalogMB.selectedAgencyId}" styleClass="filter-select">
+                        <h:selectOneMenu id="agencia" value="#{vehicleCatalogMB.selectedAgencyId}"
+                            styleClass="filter-select">
                             <f:selectItem itemLabel="Todas as Agências" itemValue="" />
-                            <f:selectItems value="#{vehicleCatalogMB.agencies}" var="ag" itemLabel="#{ag.name}" itemValue="#{ag.id}" />
+                            <f:selectItems value="#{vehicleCatalogMB.agencies}" var="ag" itemLabel="#{ag.name}"
+                                itemValue="#{ag.id}" />
                         </h:selectOneMenu>
                     </div>
 
                     <div class="filter-item">
                         <h:outputLabel for="status" value="Disponibilidade" styleClass="filter-label" />
-                        <h:selectOneMenu id="status" value="#{vehicleCatalogMB.selectedStatus}" styleClass="filter-select">
+                        <h:selectOneMenu id="status" value="#{vehicleCatalogMB.selectedStatus}"
+                            styleClass="filter-select">
                             <f:selectItem itemLabel="Todos os Status" itemValue="" />
-                            <f:selectItems value="#{vehicleCatalogMB.statuses}" var="st" itemLabel="#{st.description}" itemValue="#{st}" />
+                            <f:selectItems value="#{vehicleCatalogMB.statuses}" var="st" itemLabel="#{st.description}"
+                                itemValue="#{st}" />
                         </h:selectOneMenu>
                     </div>
 
                     <div class="filter-buttons">
-                        <h:commandButton value="Filtrar" action="#{vehicleCatalogMB.search}" styleClass="btn btn-primary" />
-                        <h:commandButton value="Limpar" action="#{vehicleCatalogMB.clearFilters}" styleClass="btn btn-secondary" />
+                        <h:commandButton value="Filtrar" action="#{vehicleCatalogMB.search}"
+                            styleClass="btn btn-primary" />
+                        <h:commandButton value="Limpar" action="#{vehicleCatalogMB.clearFilters}"
+                            styleClass="btn btn-secondary" />
                     </div>
                 </div>
             </h:form>
@@ -141,16 +151,16 @@
                         <div class="card-stage">
                             <div class="card-top-badges">
                                 <span class="badge-category">#{v.category.description}</span>
-                                <span class="status-badge status-#{v.status eq 'AVAILABLE' ? 'available' : (v.status eq 'RENTED' ? 'rented' : (v.status eq 'RESERVED' ? 'reserved' : 'maintenance'))}">
+                                <span
+                                    class="status-badge status-#{v.status eq 'AVAILABLE' ? 'available' : (v.status eq 'RENTED' ? 'rented' : (v.status eq 'RESERVED' ? 'reserved' : 'maintenance'))}">
                                     <span class="status-dot"></span>
                                     #{v.status.description}
                                 </span>
                             </div>
-                            
+
                             <!-- Silhueta da categoria de veículo correspondente -->
-                            <img src="#{request.contextPath}/assets/#{v.category eq 'HATCH' ? 'hatchback.png' : (v.category eq 'SEDAN' ? 'seda.png' : (v.category eq 'SUV' ? 'suv.png' : (v.category eq 'PICKUP' ? 'pickup.png' : (v.category eq 'COUPE' ? 'cupe.png' : 'van.png'))))}" 
-                                 alt="#{v.category.description}" 
-                                 class="card-car-icon" />
+                            <img src="#{request.contextPath}/assets/#{v.category eq 'HATCH' ? 'hatchback.png' : (v.category eq 'SEDAN' ? 'seda.png' : (v.category eq 'SUV' ? 'suv.png' : (v.category eq 'PICKUP' ? 'pickup.png' : (v.category eq 'COUPE' ? 'cupe.png' : 'van.png'))))}"
+                                alt="#{v.category.description}" class="card-car-icon" />
                         </div>
 
                         <!-- Conteúdo do Card -->
@@ -185,15 +195,15 @@
                                 </div>
 
                                 <h:panelGroup rendered="#{v.status eq 'AVAILABLE'}">
-                                    <h:commandButton value="Alugar / Reservar" 
-                                                     action="#{rentalProcessWebMB.startFlow(v.id)}" 
-                                                     styleClass="btn btn-primary btn-block" />
+                                    <h:commandButton value="Alugar / Reservar"
+                                        action="#{rentalProcessWebMB.startFlow(v.id)}"
+                                        styleClass="btn btn-primary btn-block" />
                                 </h:panelGroup>
 
                                 <h:panelGroup rendered="#{v.status ne 'AVAILABLE'}">
-                                    <button type="button" class="btn btn-secondary btn-block" disabled="disabled" style="opacity: 0.5; cursor: not-allowed;">
-                                        Indisponível
-                                    </button>
+                                    <h:commandButton value="Avise-me quando disponível"
+                                        action="#{notificationMB.registerInterest(v.agency.id, v.category)}"
+                                        styleClass="btn btn-secondary btn-block" />
                                 </h:panelGroup>
                             </div>
                         </div>
@@ -205,8 +215,10 @@
             <h:panelGroup layout="block" styleClass="empty-state" rendered="#{empty vehicleCatalogMB.vehicles}">
                 <div class="empty-state-icon">🚘</div>
                 <h3 class="empty-state-title">Nenhum veículo encontrado</h3>
-                <p class="empty-state-text">Não encontramos veículos disponíveis para os filtros selecionados. Tente ajustar suas opções de busca.</p>
-                <h:commandButton value="Limpar Filtros" action="#{vehicleCatalogMB.clearFilters}" styleClass="btn btn-primary" />
+                <p class="empty-state-text">Não encontramos veículos disponíveis para os filtros selecionados. Tente
+                    ajustar suas opções de busca.</p>
+                <h:commandButton value="Limpar Filtros" action="#{vehicleCatalogMB.clearFilters}"
+                    styleClass="btn btn-primary" />
             </h:panelGroup>
         </h:form>
 
@@ -216,11 +228,13 @@
     <footer class="site-footer">
         <div class="footer-container">
             <div class="footer-brand">
-                <img src="#{request.contextPath}/assets/autorent_logo.png" alt="AutoRent" style="height: 28px; width: auto;" />
+                <img src="#{request.contextPath}/assets/autorent_logo.png" alt="AutoRent"
+                    style="height: 28px; width: auto;" />
             </div>
             <p class="footer-copy">© 2026 AutoRent Sistema de Locação. Todos os direitos reservados.</p>
         </div>
     </footer>
 
 </h:body>
+
 </html>
